@@ -3,7 +3,7 @@
 // выбрать) — забота ui/: этот слой знает только текст.
 
 import { browserStorage, type SettingsStorage } from './browserStorage'
-import { loadProgress, readProgress, type Progress } from './progress'
+import { loadProgress, packProgress, readProgress, type Progress } from './progress'
 import { loadSettings, readSettings, type Settings } from './settings'
 
 const SETTINGS_KEY = 'piaono.settings.v1'
@@ -80,7 +80,7 @@ export function createBackup(
     format: BACKUP_FORMAT,
     createdAt,
     settings: loadSettings(storage),
-    progress: loadProgress(storage),
+    progress: packProgress(loadProgress(storage)),
   }
   return {
     fileName: backupFileName(readBackupDate(createdAt)!),
@@ -150,7 +150,7 @@ export function restoreBackup(
     return false
   }
   try {
-    storage.setItem(PROGRESS_KEY, JSON.stringify(backup.progress))
+    storage.setItem(PROGRESS_KEY, JSON.stringify(packProgress(backup.progress)))
   } catch {
     return false
   }
@@ -160,7 +160,10 @@ export function restoreBackup(
   } catch {
     try {
       // Прежней записи не было — пустой прогресс читается так же, как её отсутствие.
-      storage.setItem(PROGRESS_KEY, previousProgress ?? JSON.stringify(readProgress(null)))
+      storage.setItem(
+        PROGRESS_KEY,
+        previousProgress ?? JSON.stringify(packProgress(readProgress(null))),
+      )
     } catch {
       // Вернуть не вышло: хранилище отказывает в записи целиком, значит и копия не легла.
     }

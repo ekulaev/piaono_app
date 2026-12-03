@@ -1,6 +1,7 @@
 // Прогресс ученика на устройстве — отдельно от настроек и со своей версией формата:
-// уровни подсказок (C-STF-3) и статистика режимов (C-STF-4) в одной записи.
+// уровни подсказок, статистика режимов и журнал занятий в одной записи.
 
+import { packJournal, readJournal, type Journal } from '../engine/journal/journal'
 import {
   DEFAULT_HINT_PROGRESS,
   readHintProgress,
@@ -20,6 +21,7 @@ const STORAGE_KEY = 'piaono.progress.v1'
 export interface Progress {
   hints: HintProgress
   stats: PracticeStats
+  journal: Journal
 }
 
 /** Сырая запись: объект или пустой, если данных нет или они не читаются. */
@@ -44,7 +46,16 @@ export function loadProgress(storage: SettingsStorage | null = browserStorage())
 /** Прогресс из уже разобранного объекта — с устройства или из резервной копии (C-APP-4). */
 export function readProgress(value: unknown): Progress {
   const raw = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
-  return { hints: readHintProgress(raw.hints), stats: readPracticeStats(raw.stats) }
+  return {
+    hints: readHintProgress(raw.hints),
+    stats: readPracticeStats(raw.stats),
+    journal: readJournal(raw.journal),
+  }
+}
+
+/** Одинаковое представление в хранилище и в файле копии. */
+export function packProgress(progress: Progress) {
+  return { ...progress, journal: packJournal(progress.journal) }
 }
 
 export function loadHintProgress(storage: SettingsStorage | null = browserStorage()): HintProgress {
@@ -58,7 +69,7 @@ export function loadHintProgress(storage: SettingsStorage | null = browserStorag
  */
 function update(change: (progress: Progress) => Progress, storage: SettingsStorage | null) {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(change(loadProgress(storage))))
+    storage?.setItem(STORAGE_KEY, JSON.stringify(packProgress(change(loadProgress(storage)))))
   } catch {
     // Приватный режим или нет места: прогресс просто не переживёт перезапуск.
   }
@@ -69,6 +80,13 @@ export function saveHintProgress(
   storage: SettingsStorage | null = browserStorage(),
 ): void {
   update((progress) => ({ ...progress, hints }), storage)
+}
+
+export function saveJournal(
+  journal: Journal,
+  storage: SettingsStorage | null = browserStorage(),
+): void {
+  update((progress) => ({ ...progress, journal }), storage)
 }
 
 export function saveModeStats(
