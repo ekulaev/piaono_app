@@ -13,6 +13,7 @@
 | `C-SOL-1` | Общее ядро заданий | Задание, ответ, оценка, легенда, авто-сдвиг, статистика по типу задания | — | [`C-SOL-1 Общее ядро заданий.md`](<C-SOL-1 Общее ядро заданий.md>) · closed | реализована, change `add-solfege-core`; полоса легенды (OB-21) — change `solfege-legend-gap` | `C-SOL-3`, `C-APP-5` | `solfege-tasks`; меняет `practice-stats`, `progress-screen`, `piano-keyboard`, `mini-keyboard`, `hint`, `localization` |
 | `C-SOL-2` | Режим «Интервалы» | Сыграть вторую ноту интервала или узнать интервал по двум нотам | — | [`C-SOL-2 Режим «Интервалы».md`](<C-SOL-2 Режим «Интервалы».md>) · closed | реализована, change `add-solfege-core` | — | `intervals-mode`; меняет `mode-menu` |
 | `C-SOL-3` | Режим «Длительности» | Назвать длительность ноты, паузы или группы клавишей с легендой | — | [`C-SOL-3 Режим «Длительности».md`](<C-SOL-3 Режим «Длительности».md>) · closed | реализована, change `add-durations-mode` | — | `durations-mode`; меняет `solfege-tasks`, `mode-menu`, `practice-stats`, `progress-screen`, `hint`, `localization` |
+| `C-SOL-4` | Настройки и ноты режима «Интервалы» | Выбор интервалов, басовый ключ и чёрные первые ноты (`Б-SOL-1`); черновик и explore, ожидает согласования | — | [`C-SOL-4 Настройки и ноты режима «Интервалы».md`](<C-SOL-4 Настройки и ноты режима «Интервалы».md>) · draft | не начата | — | план: `intervals-mode`, `piano-keyboard`; уточняется на propose |
 
 ## Беклог
 
