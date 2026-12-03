@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { aggregate, emptyModeStats } from '../engine/stats/stats'
 import type { SettingsStorage } from './browserStorage'
-import { backupFileName, createBackup, readBackup, restoreBackup, type Backup } from './backup'
-import { loadProgress, saveModeStats } from './progress'
+import {
+  BACKUP_FORMAT,
+  backupFileName,
+  createBackup,
+  readBackup,
+  restoreBackup,
+  type Backup,
+} from './backup'
+import { loadProgress, saveJournal, saveModeStats } from './progress'
 import { loadSettings, saveSettings } from './settings'
 
 function memoryStorage(): SettingsStorage & { data: Map<string, string> } {
@@ -129,6 +136,27 @@ describe('Восстановление из копии', () => {
     expect(restoreBackup(backup, target)).toBe(true)
     expect(loadSettings(target)).toEqual(backup.settings)
     expect(loadProgress(target)).toEqual(backup.progress)
+  })
+
+  it('журнал сохраняется и восстанавливается в прежнем формате копии', () => {
+    const source = filledStorage()
+    const journal = { '2026-10-30': { ms: 3000, modes: { rhythm: { attempts: 4, clean: 3 } } } }
+    saveJournal(journal, source)
+    const { text } = createBackup(NOW, source)
+    expect(BACKUP_FORMAT).toBe(1)
+    expect(JSON.parse(text).progress.journal['2026-10-30'].modes.rhythm).toEqual([4, 3])
+    const result = readBackup(text)
+    if (!result.ok) throw new Error('копия с журналом не читается')
+    const target = memoryStorage()
+    expect(restoreBackup(result.backup, target)).toBe(true)
+    expect(loadProgress(target)).toEqual(loadProgress(source))
+
+    const legacy = JSON.parse(text)
+    delete legacy.progress.journal
+    const old = readBackup(JSON.stringify(legacy))
+    if (!old.ok) throw new Error('старая копия не читается')
+    expect(restoreBackup(old.backup, target)).toBe(true)
+    expect(loadProgress(target)).toEqual({ ...loadProgress(source), journal: {} })
   })
 
   it('сбой записи настроек — обе части прежние', () => {

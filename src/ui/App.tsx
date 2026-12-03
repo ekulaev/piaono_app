@@ -9,6 +9,8 @@ import CheckScreen, { type LogEntry } from './CheckScreen'
 import TopBar from './topbar/TopBar'
 import SettingsScreen from './settings/SettingsScreen'
 import ProgressScreen from './progress/ProgressScreen'
+import { localJournalDay } from './progress/journalDate'
+import { journalEntry, recordAttempts } from '../engine/journal/journal'
 import './App.css'
 import Keyboard from './keyboard/Keyboard'
 import { useKeyboardFocus } from './keyboard/useKeyboardFocus'
@@ -37,11 +39,18 @@ import {
   resetHintProgress,
   resetModeStats,
   saveHintProgress,
+  saveJournal,
   saveModeStats,
 } from '../storage/progress'
 import { warmupEvent } from '../engine/stats/events'
 import { improvements } from '../engine/stats/improvements'
-import { aggregate, applyEvents, hasProgress, type ModeStats } from '../engine/stats/stats'
+import {
+  aggregate,
+  applyEvents,
+  hasProgress,
+  type ModeStats,
+  type StatEvent,
+} from '../engine/stats/stats'
 import { weightsFor } from '../engine/stats/weights'
 import { summarizeWarmup } from '../engine/staff/exercise'
 import NoProgress from './stats/NoProgress'
@@ -186,6 +195,9 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
 
   // Статистика режимов (C-STF-4): что уже записано — для приглашения «Ещё нет прогресса».
   const [practice, setPractice] = useState(() => loadProgress().stats)
+  const [journal, setJournal] = useState(() => loadProgress().journal)
+  const journalRef = useRef(journal)
+  const journalClock = useRef({ lastAt: 0, logged: 0 })
   // Уровни подсказок для экрана «Прогресс»: читаются при его открытии.
   const [hints, setHints] = useState(() => loadProgress().hints)
   // История «Разминки» до текущей сессии: к ней добавляются итоги нот, с ней сравнивается итог.
@@ -213,6 +225,7 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
     // Единственная точка запуска: «Старт», меню режимов и итоги приходят сюда (C-APP-5, OB-6).
     if (!playable) return
     stopExercises()
+    journalClock.current = { lastAt: Date.now(), logged: 0 }
     switch (mode) {
       case 'rhythm': {
         // «Ритм»: рисунки из фигур уровня, своя статистика фигур (C-STF-6).
@@ -440,6 +453,28 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [handleKeyInput])
 
+  const logAttempts = useCallback((mode: ModeId, events: readonly StatEvent[]) => {
+    const clock = journalClock.current
+    // Автоматы отдают весь массив сессии, в том числе при показе итога.
+    if (events.length <= clock.logged) return
+    const entry = journalEntry(mode, events.slice(clock.logged))
+    clock.logged = events.length
+    if (entry.attempts === 0) return
+
+    const now = new Date()
+    const next = recordAttempts(
+      journalRef.current,
+      localJournalDay(now),
+      mode,
+      entry,
+      now.getTime() - clock.lastAt,
+    )
+    clock.lastAt = now.getTime()
+    journalRef.current = next
+    saveJournal(next)
+    setJournal(next)
+  }, [])
+
   const session = sequences.state
   // Уровни подсказок меняются только при завершении последовательности — тогда и сохраняем.
   const sessionHints = session.phase === 'idle' ? null : session.hints
@@ -456,8 +491,9 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
     if (!sequenceStats || sequenceStats.events.length === 0) return
     const stats = applyEvents(sequenceStats.before, sequenceStats.events)
     saveModeStats(statsMode, stats)
+    logAttempts(statsMode, sequenceStats.events)
     setPractice((prev) => ({ ...prev, [statsMode]: stats }))
-  }, [sequenceStats, statsMode])
+  }, [sequenceStats, statsMode, logAttempts])
 
   // «Ритм»: события добавляются при оценке каждой попытки (C-STF-6, OB-11).
   const rhythmState = rhythm.state
@@ -467,8 +503,9 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
     if (!rhythmStats || rhythmStats.events.length === 0) return
     const stats = applyEvents(rhythmStats.before, rhythmStats.events)
     saveModeStats('rhythm', stats)
+    logAttempts('rhythm', rhythmStats.events)
     setPractice((prev) => ({ ...prev, rhythm: stats }))
-  }, [rhythmStats])
+  }, [rhythmStats, logAttempts])
 
   // Сольфеджио: событие добавляется, когда задание завершено (C-SOL-1, OB-16). Статистика — в
   // режим заданий сессии (INV-5), а не в активный режим.
@@ -479,16 +516,19 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
     if (!solfegeStats || !solfegeMode || solfegeStats.events.length === 0) return
     const stats = applyEvents(solfegeStats.before, solfegeStats.events)
     saveModeStats(solfegeMode, stats)
+    logAttempts(solfegeMode, solfegeStats.events)
     setPractice((prev) => ({ ...prev, [solfegeMode]: stats }))
-  }, [solfegeStats, solfegeMode])
+  }, [solfegeStats, solfegeMode, logAttempts])
 
   const warmupResults = exercise.state.phase === 'idle' ? null : exercise.state.results
   useEffect(() => {
     if (!warmupResults || warmupResults.length === 0) return
-    const stats = applyEvents(warmupBefore.current, warmupResults.map(warmupEvent))
+    const events = warmupResults.map(warmupEvent)
+    const stats = applyEvents(warmupBefore.current, events)
     saveModeStats('warmup', stats)
+    logAttempts('warmup', events)
     setPractice((prev) => ({ ...prev, warmup: stats }))
-  }, [warmupResults])
+  }, [warmupResults, logAttempts])
 
   let slotButton: SlotButton | null = null
   // «Ритм»: одна кнопка по ходу рисунка (C-STF-6, OB-9).
@@ -657,6 +697,7 @@ function Main({ settingsRef, updateSettings, onRestoreBackup, restored }: MainPr
       <ProgressScreen
         activeMode={activeMode}
         practice={practice}
+        journal={journal}
         hints={hints}
         warmupTonality={modeSettings.warmup.tonality}
         onResetStats={resetStats}

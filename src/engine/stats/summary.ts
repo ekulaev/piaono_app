@@ -3,7 +3,14 @@
 
 import { pitchToNoteName } from '../../midi/noteNames'
 import { intervalLabel } from './labels'
-import { TABLES, type ItemStats, type ModeStats, type StatKind, type StatsMode } from './stats'
+import {
+  MAIN_KIND,
+  TABLES,
+  type ItemStats,
+  type ModeStats,
+  type StatKind,
+  type StatsMode,
+} from './stats'
 import { difficulty, medianAvg, MIN_ATTEMPTS } from './weights'
 
 /** Сколько трудных мест в списке (C-STF-7, LIM-2). */
@@ -15,23 +22,17 @@ export const MAX_HARD = 5
  */
 export type HardListId = 'notes' | 'intervals' | 'transitions' | 'figures' | 'tasks'
 
-/** Основная таблица режима — для общих чисел — и его списки трудных мест (LIM-1). */
-const MODE_VIEW: Record<
-  StatsMode,
-  { main: StatKind; lists: { id: HardListId; kind: StatKind }[] }
-> = {
-  sequences: {
-    main: 'note',
-    lists: [
-      { id: 'notes', kind: 'note' },
-      { id: 'intervals', kind: 'interval' },
-    ],
-  },
-  contour: { main: 'interval', lists: [{ id: 'transitions', kind: 'interval' }] },
-  rhythm: { main: 'figure', lists: [{ id: 'figures', kind: 'figure' }] },
-  warmup: { main: 'note', lists: [{ id: 'notes', kind: 'note' }] },
-  intervals: { main: 'task', lists: [{ id: 'tasks', kind: 'task' }] },
-  durations: { main: 'task', lists: [{ id: 'tasks', kind: 'task' }] },
+/** Списки трудных мест по режимам (LIM-1). */
+const MODE_LISTS: Record<StatsMode, { id: HardListId; kind: StatKind }[]> = {
+  sequences: [
+    { id: 'notes', kind: 'note' },
+    { id: 'intervals', kind: 'interval' },
+  ],
+  contour: [{ id: 'transitions', kind: 'interval' }],
+  rhythm: [{ id: 'figures', kind: 'figure' }],
+  warmup: [{ id: 'notes', kind: 'note' }],
+  intervals: [{ id: 'tasks', kind: 'task' }],
+  durations: [{ id: 'tasks', kind: 'task' }],
 }
 
 export interface HardPlace {
@@ -58,8 +59,7 @@ const tableOf = (stats: ModeStats, kind: StatKind) =>
 
 /** Сводка режима; null — у режима нет статистики в основной таблице. */
 export function summarizeMode(mode: StatsMode, stats: ModeStats): ModeSummary | null {
-  const view = MODE_VIEW[mode]
-  const main = tableOf(stats, view.main).map(([, item]) => item)
+  const main = tableOf(stats, MAIN_KIND[mode]).map(([, item]) => item)
   const attempts = main.reduce((sum, item) => sum + item.attempts, 0)
   if (attempts === 0) return null
   const clean = main.reduce((sum, item) => sum + item.clean, 0)
@@ -69,7 +69,7 @@ export function summarizeMode(mode: StatsMode, stats: ModeStats): ModeSummary | 
     attempts,
     cleanShare: clean / attempts,
     avgMs: timeCount === 0 ? null : timeSum / timeCount,
-    lists: view.lists.map(({ id, kind }) => ({ id, places: hardPlaces(stats, kind) })),
+    lists: MODE_LISTS[mode].map(({ id, kind }) => ({ id, places: hardPlaces(stats, kind) })),
   }
 }
 

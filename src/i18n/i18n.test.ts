@@ -5,6 +5,9 @@ import {
   findLocale,
   formatDate,
   formatDateTime,
+  formatDayTitle,
+  formatDuration,
+  formatJournalDate,
   formatSeconds,
   resolveLanguage,
   translate,
@@ -13,6 +16,29 @@ import type { Locale } from './types'
 
 const ru = findLocale('ru')!
 const en = DEFAULT_LOCALE
+
+describe('Форматы журнала (C-STF-10)', () => {
+  it('показывает дату словами без сдвига часового пояса', () => {
+    expect(formatDayTitle('ru', '2026-10-29')).toBe('Четверг, 29 октября')
+    expect(formatDayTitle('en', '2026-10-29')).toBe('Thursday, 29 October')
+    expect(formatJournalDate('ru', '2026-10-31')).toBe('31 октября 2026')
+    expect(formatJournalDate('en', '2026-10-31')).toBe('31 October 2026')
+  })
+
+  it.each([
+    ['ru', '25 мин', '1 ч 20 мин'],
+    ['en', '25 min', '1 h 20 min'],
+  ])('форматирует длительность на языке %s', (code, minutes, hours) => {
+    expect(formatDuration(code, 1_500_000)).toBe(minutes)
+    expect(formatDuration(code, 4_800_000)).toBe(hours)
+  })
+
+  it('склоняет счётчик дней', () => {
+    const days = (locale: Locale, n: number) => translate(locale, en, 'journal.dayCount', { n })
+    expect([1, 2, 5].map((n) => days(ru, n))).toEqual(['1 день', '2 дня', '5 дней'])
+    expect([1, 2].map((n) => days(en, n))).toEqual(['1 day', '2 days'])
+  })
+})
 
 describe('Язык при запуске (C-APP-3, OB-5…OB-7)', () => {
   const available = ['ru', 'en']

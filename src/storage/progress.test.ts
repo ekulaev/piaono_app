@@ -9,6 +9,7 @@ import {
   resetHintProgress,
   resetModeStats,
   saveHintProgress,
+  saveJournal,
   saveModeStats,
 } from './progress'
 
@@ -66,6 +67,7 @@ describe('Хранение статистики (C-STF-4)', () => {
     saveModeStats('warmup', stats, storage)
     expect(loadProgress(storage)).toEqual({
       hints,
+      journal: {},
       stats: {
         sequences: stats,
         contour: emptyModeStats(),
@@ -103,6 +105,7 @@ describe('Хранение статистики (C-STF-4)', () => {
     storage.setItem('piaono.progress.v1', JSON.stringify({ hints }))
     expect(loadProgress(storage)).toEqual({
       hints,
+      journal: {},
       stats: {
         sequences: emptyModeStats(),
         contour: emptyModeStats(),
@@ -223,5 +226,34 @@ describe('Чтение прогресса из объекта (C-APP-4, резе
     const progress = readProgress({ ...saved, stats: { ...saved.stats, intervals: 'мусор' } })
     expect(progress.stats.intervals).toEqual(emptyModeStats())
     expect(progress.stats.rhythm).toEqual(loadProgress(storage).stats.rhythm)
+  })
+})
+
+describe('Хранение журнала (C-STF-10)', () => {
+  const stats = aggregate([{ kind: 'note', key: 'bass:48', outcome: 'clean', ms: 800 }])
+  const hints: HintProgress = { treble: { level: 2, streak: 1 }, bass: { level: 3, streak: 0 } }
+  const journal = { '2026-10-30': { ms: 800, modes: { warmup: { attempts: 1, clean: 1 } } } }
+
+  it('старая запись сохраняет статистику и подсказки, журнал пуст', () => {
+    const progress = readProgress({ stats: { warmup: stats }, hints })
+    expect(progress.stats.warmup).toEqual(stats)
+    expect(progress.hints).toEqual(hints)
+    expect(progress.journal).toEqual({})
+  })
+
+  it('сохранения независимы, сброс статистики сохраняет журнал', () => {
+    const storage = memoryStorage()
+    saveModeStats('warmup', stats, storage)
+    saveHintProgress(hints, storage)
+    saveJournal(journal, storage)
+    expect(loadProgress(storage)).toMatchObject({ stats: { warmup: stats }, hints, journal })
+    saveModeStats('sequences', stats, storage)
+    saveHintProgress(DEFAULT_HINT_PROGRESS, storage)
+    resetModeStats('warmup', storage)
+    expect(loadProgress(storage)).toMatchObject({
+      stats: { warmup: emptyModeStats(), sequences: stats },
+      hints: DEFAULT_HINT_PROGRESS,
+      journal,
+    })
   })
 })

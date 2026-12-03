@@ -83,6 +83,16 @@ export type Outcome = 'clean' | 'error' | 'skip'
 
 export type StatKind = 'note' | 'interval' | 'figure' | 'task'
 
+/** Какая таблица задаёт число попыток режима на «Прогрессе» и в журнале. */
+export const MAIN_KIND: Readonly<Record<StatsMode, StatKind>> = {
+  sequences: 'note',
+  contour: 'interval',
+  rhythm: 'figure',
+  warmup: 'note',
+  intervals: 'task',
+  durations: 'task',
+}
+
 /** Одна законченная попытка: нота, интервал, фигура или задание, исход, время (null — не учитывается). */
 export interface StatEvent {
   kind: StatKind
